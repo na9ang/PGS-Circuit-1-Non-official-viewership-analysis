@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PGS Circuit 1 — 통합 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#080b12;--surface:#0f1522;--surface2:#141d2e;--border:#1a2438;--accent:#f5a623;--accent2:#e8436a;--text:#e8eaf0;--muted:#5a6480;
+    --c-s1:#6366f1;--c-s2:#a78bfa;--c-s3:#f5a623;
+    --c-co:#38bdf8;--c-un:#fb923c;--c-pov:#a78bfa;
+    --c-apac:#4ade80;--c-emea:#f472b6;--c-kr:#94a3b8;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(ellipse at 20% 20%, rgba(99,102,241,.06) 0%, transparent 60%),radial-gradient(ellipse at 80% 80%, rgba(245,166,35,.05) 0%, transparent 60%);pointer-events:none;z-index:0;}
+  .wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
+
+  /* Header */
+  header{margin-bottom:56px;position:relative;}
+  .eyebrow{font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:5px;text-transform:uppercase;color:var(--accent);margin-bottom:12px;opacity:.8;}
+  h1{font-family:'Barlow Condensed',sans-serif;font-size:clamp(48px,7vw,80px);font-weight:900;line-height:.95;letter-spacing:-2px;text-transform:uppercase;}
+  h1 .s1{color:var(--c-s1);} h1 .s2{color:var(--c-s2);} h1 .s3{color:var(--c-s3);}
+  .sub{margin-top:16px;color:var(--muted);font-size:14px;letter-spacing:1px;}
+  .note{margin-top:6px;font-size:12px;color:rgba(232,67,106,.7);}
+  .divider{margin-top:28px;height:1px;background:linear-gradient(90deg,var(--accent),rgba(245,166,35,.2),transparent);}
+
+  /* Series badge row */
+  .series-badges{display:flex;gap:12px;margin-bottom:48px;flex-wrap:wrap;}
+  .series-badge{display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--border);padding:16px 24px;flex:1;min-width:200px;position:relative;overflow:hidden;}
+  .series-badge::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+  .series-badge.s1::before{background:var(--c-s1);}
+  .series-badge.s2::before{background:var(--c-s2);}
+  .series-badge.s3::before{background:var(--c-s3);}
+  .sb-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);}
+  .sb-peak{font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:800;line-height:1;}
+  .sb-ccv{font-size:12px;color:var(--muted);margin-top:2px;}
+  .sb-stages{font-size:11px;color:var(--muted);margin-top:6px;opacity:.6;}
+
+  /* Section */
+  .sec-hdr{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+  .sec-title{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+  .pill{font-size:10px;letter-spacing:2px;text-transform:uppercase;background:rgba(245,166,35,.1);color:var(--accent);border:1px solid rgba(245,166,35,.25);padding:3px 10px;border-radius:2px;}
+  .pill-blue{background:rgba(99,102,241,.1);color:#818cf8;border-color:rgba(99,102,241,.25);}
+
+  /* Charts */
+  .chart-card{background:var(--surface);border:1px solid var(--border);padding:28px;margin-bottom:24px;}
+  .chart-title{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:20px;}
+  .chart-title strong{color:var(--text);font-size:18px;display:block;letter-spacing:.5px;}
+  .chart-wrap{position:relative;height:320px;}
+  .chart-wrap.tall{height:400px;}
+  .chart-wrap.short{height:220px;}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px;}
+  .three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:24px;}
+
+  /* Legend */
+  .legend{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px;}
+  .legend-item{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+  .ld{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+  /* Stage flow table */
+  .stage-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .stage-table thead th{font-family:'Barlow Condensed',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:10px 14px;text-align:right;border-bottom:1px solid var(--border);}
+  .stage-table thead th:first-child,.stage-table thead th:nth-child(2){text-align:left;}
+  .stage-table tbody td{padding:9px 14px;text-align:right;border-bottom:1px solid rgba(26,36,56,.8);}
+  .stage-table tbody td:first-child,.stage-table tbody td:nth-child(2){text-align:left;}
+  .stage-table tbody tr:last-child td{border-bottom:none;}
+  .stage-table tbody tr:hover td{background:rgba(255,255,255,.02);}
+  .stage-table .avg-row td{background:rgba(245,166,35,.04);font-weight:600;}
+
+  .num{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:600;}
+  .num-sm{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:500;color:var(--muted);}
+  .series-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+
+  /* Insight grid */
+  .insight-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:32px;}
+  .insight-card{background:var(--surface);border:1px solid var(--border);padding:20px 24px;}
+  .insight-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;}
+  .insight-body{font-size:13px;line-height:1.7;color:var(--muted);}
+
+
+  .ch-tab{background:var(--surface2);border:1px solid var(--border);border-bottom:none;color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;padding:10px 16px;cursor:pointer;transition:all .2s;}
+  .ch-tab:hover{color:var(--text);background:var(--surface);}
+  .active-tab{color:var(--accent)!important;border-top:2px solid var(--accent);background:var(--surface)!important;}
+  .footer{margin-top:80px;padding-top:20px;border-top:1px solid var(--border);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+  @media(max-width:800px){.two-col,.three-col,.insight-grid{grid-template-columns:1fr}.series-badges{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">PUBG Global Series · Circuit 1 · 통합 분석</div>
+    <h1><span class="s1">S1</span> · <span class="s2">S2</span> · <span class="s3">S3</span><br>전 스테이지 흐름</h1>
+    <p class="sub">Series 1 · Series 2 · Series 3 전 스테이지 완료 · Co-Streamer + Unofficial · POV 제외</p>
+    <p class="note">⚠ S1은 Group Stage 포함 · S3 Final D3에 Nimo TV Co-Streamer 5채널 신규 등장 · 시리즈간 비교는 Final Stage 일평균 기준</p>
+    <div class="divider"></div>
+  </header>
+
+  <!-- Series Overview Badges -->
+  <div class="series-badges">
+    <div class="series-badge s1">
+      <div class="sb-label">Series 1 · Final 일평균</div>
+      <div class="sb-peak" style="color:var(--c-s1)">71,591</div>
+      <div class="sb-ccv">CCV 45,308</div>
+      <div class="sb-stages">Group · Winners · Survival · Final D1·D2</div>
+    </div>
+    <div class="series-badge s2">
+      <div class="sb-label">Series 2 · Final 일평균</div>
+      <div class="sb-peak" style="color:var(--c-s2)">80,210</div>
+      <div class="sb-ccv">CCV 47,808</div>
+      <div class="sb-stages">Winners · Survival · Final D1·D2</div>
+    </div>
+    <div class="series-badge s3">
+      <div class="sb-label">Series 3 · Final 일평균</div>
+      <div class="sb-peak" style="color:var(--c-s3)">124,311</div>
+      <div class="sb-ccv">CCV 85,537</div>
+      <div class="sb-stages">Survival · Final D1·D2·D3</div>
+    </div>
+  </div>
+
+  <!-- Key Insights -->
+  <div class="sec-hdr"><div class="sec-title">Circuit 1 핵심 인사이트</div><div class="pill">S1·S2·S3 통합</div></div>
+  <div class="insight-grid">
+    <div class="insight-card" style="border-left:3px solid var(--c-s3)">
+      <div class="insight-label" style="color:var(--c-s3)">S3 Final — 역대 최고 기록</div>
+      <div class="insight-body">Final 일평균 Peak <strong style="color:var(--c-s3)">124,311</strong>으로 S1(71,591)·S2(80,210) 모두 추월. CCV <strong style="color:var(--c-s3)">85,537</strong>도 역대 최고. D3 Nimo TV 채널 합류가 결정적 요인.</div>
+    </div>
+    <div class="insight-card" style="border-left:3px solid #4ade80">
+      <div class="insight-label" style="color:#4ade80">Rambo 효과 — S1 고점의 실체</div>
+      <div class="insight-body">S1 Survival Peak의 <strong style="color:#f87171">61.1%</strong>가 Lâm Đình Xưa(Rambo) 단 한 채널. Rambo 제외 시 S1 ≈ S3. S2 급락은 Rambo·TuI TEN BO 동시 미참여가 원인.</div>
+    </div>
+    <div class="insight-card" style="border-left:3px solid #38bdf8">
+      <div class="insight-label" style="color:#38bdf8">요일 효과 — 데이터 입증</div>
+      <div class="insight-body">S3 Final D1(금) 70K → D2(토) 100K → D3(일) <strong style="color:#4ade80">202K</strong>. 상승분의 <strong style="color:#4ade80">98.2%가 기존 채널의 뷰 증가</strong>. Final Stage 주말·일요일 배치가 Peak 극대화 핵심.</div>
+    </div>
+    <div class="insight-card" style="border-left:3px solid #a78bfa">
+      <div class="insight-label" style="color:#a78bfa">루틴화 — 3시리즈 개근 31채널</div>
+      <div class="insight-body">S1·S2·S3 Final 모두 참여 채널 <strong style="color:var(--text)">31개</strong>. EMEA Co-Str 핵심 멤버(Pokomolodoy·iBakhmet·Heawin·droogtv·makataO) 개근. 대회 포맷이 시청자·스트리머 모두의 루틴을 만드는 중.</div>
+    </div>
+    <div class="insight-card" style="border-left:3px solid #fb923c">
+      <div class="insight-label" style="color:#fb923c">Unofficial = 팀 성적 연동</div>
+      <div class="insight-body">Unofficial 채널 Peak는 응원 팀 성적에 직결. devzxje·Nhiim(VN) — Anyone's Legend(#12) 하위권 성적에 따라 D1→D3 꾸준히 하락. Co-Streamer는 팀 무관 팬덤으로 안정적 유지.</div>
+    </div>
+    <div class="insight-card" style="border-left:3px solid #f472b6">
+      <div class="insight-label" style="color:#f472b6">APAC 집중 구조 심화</div>
+      <div class="insight-body">S3 Final APAC 비중이 압도적으로 증가. D3 APAC Peak <strong style="color:#4ade80">189,002</strong> vs EMEA 11,552. VN Co-Streamer(Nimo TV) 합류로 APAC 의존도가 더욱 높아짐. 다변화 전략 필요.</div>
+    </div>
+  </div>
+
+  <!-- 전 스테이지 Peak 흐름 (메인 차트) -->
+  <div class="sec-hdr" style="margin-top:8px">
+    <div class="sec-title">전 스테이지 Peak 흐름</div>
+    <div class="pill">S1 · S2 · S3</div>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><div class="ld" style="background:var(--c-s1)"></div>Series 1</div>
+    <div class="legend-item"><div class="ld" style="background:var(--c-s2)"></div>Series 2</div>
+    <div class="legend-item"><div class="ld" style="background:var(--c-s3)"></div>Series 3</div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title"><strong>Peak Viewers</strong> 스테이지별 흐름 비교 (POV 제외)</div>
+    <div class="chart-wrap tall"><canvas id="allStagePeak"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title"><strong>Average CCV</strong> 스테이지별 흐름 비교 (POV 제외)</div>
+    <div class="chart-wrap"><canvas id="allStageCCV"></canvas></div>
+  </div>
+
+  <!-- 카테고리별 비교 -->
+  <div class="sec-hdr" style="margin-top:8px">
+    <div class="sec-title">카테고리별 비교</div>
+    <div class="pill">Final Stage 일평균</div>
+  </div>
+  <div class="two-col">
+    <div class="chart-card">
+      <div class="chart-title"><strong>Co-Streamer Peak</strong> · Final 일평균</div>
+      <div class="chart-wrap short"><canvas id="coCmpPeak"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><strong>Unofficial Peak</strong> · Final 일평균</div>
+      <div class="chart-wrap short"><canvas id="unCmpPeak"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 지역별 비교 -->
+  <div class="sec-hdr" style="margin-top:8px">
+    <div class="sec-title">지역별 Final 일평균</div>
+    <div class="pill">Regional · S1→S2→S3</div>
+  </div>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Co-Streamer + Unofficial 합산 · 흰 점선 = 전체 합산</p>
+  <div class="legend">
+    <div class="legend-item"><div class="ld" style="background:var(--c-apac)"></div>APAC</div>
+    <div class="legend-item"><div class="ld" style="background:var(--c-emea)"></div>EMEA/AM</div>
+    <div class="legend-item"><div class="ld" style="background:var(--c-kr)"></div>KR</div>
+    <div class="legend-item"><div class="ld" style="background:transparent;border:1.5px dashed rgba(255,255,255,.5)"></div>전체 합산</div>
+  </div>
+  <div class="two-col">
+    <div class="chart-card">
+      <div class="chart-title"><strong>Peak Viewers</strong> · 지역별 트렌드</div>
+      <div class="chart-wrap"><canvas id="regPeak"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><strong>Average CCV</strong> · 지역별 트렌드</div>
+      <div class="chart-wrap"><canvas id="regCCV"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 전 스테이지 수치 테이블 -->
+  <div class="sec-hdr" style="margin-top:8px">
+    <div class="sec-title">전 스테이지 수치 요약</div>
+    <div class="pill pill-blue">Circuit 1 완전판</div>
+  </div>
+  <div class="chart-card">
+    <table class="stage-table">
+      <thead>
+        <tr>
+          <th>Series</th><th>Stage</th><th>채널수</th>
+          <th>Peak</th><th>CCV</th><th>Co-Str Peak</th><th>Unofficial Peak</th>
+          <th>APAC Peak</th><th>EMEA Peak</th>
+        </tr>
+      </thead>
+      <tbody id="fullTbl"></tbody>
+    </table>
+  </div>
+
+
+  <!-- 채널 리스트 섹션 -->
+  <div style="margin-top:60px;padding-top:32px;border-top:2px solid var(--border);">
+    <div class="sec-hdr">
+      <div class="sec-title">시리즈별 참여 채널 리스트</div>
+      <div class="pill">Co-Streamer · Unofficial</div>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:24px;">각 시리즈 전 스테이지 통합 · Peak 기준 정렬 · Unofficial은 상위 30개 표시</p>
+
+    <!-- 탭 버튼 -->
+    <div style="display:flex;gap:0;margin-bottom:0;border-bottom:1px solid var(--border);">
+      <button onclick="showTab('S1','co')" id="tab-S1-co" class="ch-tab active-tab">S1 Co-Str (33)</button>
+      <button onclick="showTab('S1','un')" id="tab-S1-un" class="ch-tab">S1 Unofficial (70)</button>
+      <button onclick="showTab('S2','co')" id="tab-S2-co" class="ch-tab">S2 Co-Str (33)</button>
+      <button onclick="showTab('S2','un')" id="tab-S2-un" class="ch-tab">S2 Unofficial (67)</button>
+      <button onclick="showTab('S3','co')" id="tab-S3-co" class="ch-tab">S3 Co-Str (37)</button>
+      <button onclick="showTab('S3','un')" id="tab-S3-un" class="ch-tab">S3 Unofficial (82)</button>
+    </div>
+
+    <div id="ch-table-wrap" style="background:var(--surface);border:1px solid var(--border);border-top:none;">
+      <table class="stage-table">
+        <thead>
+          <tr>
+            <th style="text-align:left">#</th>
+            <th style="text-align:left">채널</th>
+            <th style="text-align:left">언어</th>
+            <th style="text-align:left">지역</th>
+            <th style="text-align:left">플랫폼</th>
+            <th>Peak Viewers</th>
+          </tr>
+        </thead>
+        <tbody id="chListBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">PGS Circuit 1 · S1·S2·S3 통합 대시보드 · POV 제외 · Non-Official 기준 · Grand Finals D3 완료</div>
+</div>
+
+<script>
+const gridC='rgba(26,36,56,.9)',tickC='#5a6480';
+Chart.defaults.color=tickC; Chart.defaults.font.family="'Barlow',sans-serif";
+
+const baseOpts=(leg=false)=>({
+  responsive:true,maintainAspectRatio:false,
+  plugins:{
+    legend:{display:leg,labels:{color:tickC,boxWidth:10,padding:14,font:{size:11}}},
+    tooltip:{backgroundColor:'#0f1522',borderColor:'#1a2438',borderWidth:1,titleColor:'#e8eaf0',bodyColor:'#8090b0',padding:12,callbacks:{label:c=>` ${c.dataset.label}: ${c.raw.toLocaleString()}`}}
+  },
+  scales:{x:{grid:{color:gridC},ticks:{color:tickC}},y:{grid:{color:gridC},ticks:{color:tickC,callback:v=>v>=1000?(v/1000).toFixed(0)+'K':v},beginAtZero:true}}
+});
+const lineOpts=baseOpts(true);
+const barOpts=baseOpts(true);
+
+// 전 스테이지 데이터
+// S1: Group, Winners, Survival, Final D1, Final D2
+// S2: Winners, Survival, Final D1, Final D2
+// S3: Survival, Final D1, Final D2, Final D3
+const s1Labels=['S1 Group','S1 Winners','S1 Survival','S1 Final D1','S1 Final D2'];
+const s2Labels=['S2 Winners','S2 Survival','S2 Final D1','S2 Final D2'];
+const s3Labels=['S3 Survival','S3 Final D1','S3 Final D2','S3 Final D3'];
+
+const s1Peak=[116775,38105,50068,88118,55064];
+const s2Peak=[53255,10929,64484,95936];
+const s3Peak=[81779,70266,100169,202498];
+
+const s1CCV=[48763,24817,31749,53522,37093];
+const s2CCV=[36587,8259,41708,53909];
+const s3CCV=[52023,47892,54450,154269];
+
+// 스테이지 X축 통합 (S1 5개, S2 4개, S3 4개를 나란히)
+const allLabels=[...s1Labels,...s2Labels,...s3Labels];
+const mkData=(s1,s2,s3)=>{
+  const d=new Array(allLabels.length).fill(null);
+  s1.forEach((v,i)=>d[i]=v);
+  s2.forEach((v,i)=>d[5+i]=v);
+  s3.forEach((v,i)=>d[9+i]=v);
+  return d;
+};
+
+new Chart(document.getElementById('allStagePeak'),{type:'line',data:{labels:allLabels,datasets:[
+  {label:'Series 1',data:mkData(s1Peak,[],[]),borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,.08)',borderWidth:2.5,pointRadius:5,pointBackgroundColor:'#6366f1',tension:.3,fill:true,spanGaps:false},
+  {label:'Series 2',data:mkData([],s2Peak,[]),borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.08)',borderWidth:2.5,pointRadius:5,pointBackgroundColor:'#a78bfa',tension:.3,fill:true,spanGaps:false},
+  {label:'Series 3',data:mkData([],[],s3Peak),borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.08)',borderWidth:2.5,pointRadius:5,pointBackgroundColor:'#f5a623',tension:.3,fill:true,spanGaps:false},
+]},options:lineOpts});
+
+new Chart(document.getElementById('allStageCCV'),{type:'line',data:{labels:allLabels,datasets:[
+  {label:'Series 1',data:mkData(s1CCV,[],[]),borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,.06)',borderWidth:2,pointRadius:4,pointBackgroundColor:'#6366f1',tension:.3,fill:true,spanGaps:false},
+  {label:'Series 2',data:mkData([],s2CCV,[]),borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.06)',borderWidth:2,pointRadius:4,pointBackgroundColor:'#a78bfa',tension:.3,fill:true,spanGaps:false},
+  {label:'Series 3',data:mkData([],[],s3CCV),borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.06)',borderWidth:2,pointRadius:4,pointBackgroundColor:'#f5a623',tension:.3,fill:true,spanGaps:false},
+]},options:lineOpts});
+
+// 카테고리별 Final 일평균
+const serBars=['S1 Final 일평균','S2 Final 일평균','S3 Final 일평균'];
+const ds=(label,data,c)=>({label,data,backgroundColor:c+'b3',borderColor:c,borderWidth:1.5,borderRadius:3});
+new Chart(document.getElementById('coCmpPeak'),{type:'bar',data:{labels:serBars,datasets:[ds('Co-Streamer Peak',[38622,61502,99992],'#38bdf8')]},options:barOpts});
+new Chart(document.getElementById('unCmpPeak'),{type:'bar',data:{labels:serBars,datasets:[ds('Unofficial Peak',[32981,18708,24319],'#fb923c')]},options:barOpts});
+
+// 지역별 Final 일평균 트렌드
+const sL=['S1','S2','S3'];
+const tline=(label,data,color)=>({label,data,borderColor:color,backgroundColor:color+'20',borderWidth:2.5,pointRadius:7,pointBackgroundColor:color,tension:.3,fill:false});
+const tTotal=(label,data)=>({label,data,borderColor:'rgba(255,255,255,.5)',backgroundColor:'transparent',borderWidth:2,borderDash:[6,3],pointRadius:5,pointBackgroundColor:'rgba(255,255,255,.5)',pointStyle:'rectRot',tension:.3,fill:false});
+
+new Chart(document.getElementById('regPeak'),{type:'line',data:{labels:sL,datasets:[
+  tline('APAC',[40660,66101,111926],'#4ade80'),
+  tline('EMEA/AM',[29780,12579,10977],'#f472b6'),
+  tline('KR',[1152,1530,1408],'#94a3b8'),
+  tTotal('전체 합산',[71591,80210,124311]),
+]},options:{...lineOpts}});
+
+new Chart(document.getElementById('regCCV'),{type:'line',data:{labels:sL,datasets:[
+  tline('APAC',[29056,40047,74788],'#4ade80'),
+  tline('EMEA/AM',[15266,7578,6657],'#f472b6'),
+  tline('KR',[860,1148,1092],'#94a3b8'),
+  tTotal('전체 합산',[45308,47808,85537]),
+]},options:{...lineOpts}});
+
+// 전 스테이지 수치 테이블
+const fullData=[
+  {series:'S1',stage:'Group Stage',    n:111, peak:116775, ccv:48763, co:7330,  un:109445, apac:83489, emea:25772, avg:false},
+  {series:'S1',stage:'Winners Stage',  n:89,  peak:38105,  ccv:24817, co:7532,  un:30573,  apac:29184, emea:8767,  avg:false},
+  {series:'S1',stage:'Survival Stage', n:45,  peak:50068,  ccv:31749, co:31744, un:18324,  apac:36924, emea:12341, avg:false},
+  {series:'S1',stage:'Final D1',       n:56,  peak:88118,  ccv:53522, co:36917, un:51201,  apac:38263, emea:48539, avg:false},
+  {series:'S1',stage:'Final D2',       n:62,  peak:55064,  ccv:37093, co:40327, un:14737,  apac:43057, emea:11020, avg:false},
+  {series:'S1',stage:'Final 일평균',   n:59,  peak:71591,  ccv:45308, co:38622, un:32981,  apac:40660, emea:29780, avg:true},
+  {series:'S2',stage:'Winners Stage',  n:43,  peak:53255,  ccv:36587, co:38642, un:11121,  apac:41483, emea:11365, avg:false},
+  {series:'S2',stage:'Survival Stage', n:41,  peak:10929,  ccv:8259,  co:7326,  un:3603,   apac:1888,  emea:8828,  avg:false},
+  {series:'S2',stage:'Final D1',       n:53,  peak:64484,  ccv:41708, co:48885, un:15599,  apac:49925, emea:12595, avg:false},
+  {series:'S2',stage:'Final D2',       n:65,  peak:95936,  ccv:53909, co:74119, un:21817,  apac:82277, emea:12563, avg:false},
+  {series:'S2',stage:'Final 일평균',   n:59,  peak:80210,  ccv:47808, co:61502, un:18708,  apac:66101, emea:12579, avg:true},
+  {series:'S3',stage:'Survival Stage', n:57,  peak:81779,  ccv:52023, co:51880, un:29899,  apac:68268, emea:12368, avg:false},
+  {series:'S3',stage:'Final D1',       n:48,  peak:70266,  ccv:47892, co:49588, un:20678,  apac:58338, emea:10788, avg:false},
+  {series:'S3',stage:'Final D2',       n:64,  peak:100169, ccv:54450, co:79334, un:20835,  apac:88439, emea:10591, avg:false},
+  {series:'S3',stage:'Final D3',       n:85,  peak:202498, ccv:154269,co:171055,un:31443,  apac:189002,emea:11552, avg:false},
+  {series:'S3',stage:'Final 일평균',   n:66,  peak:124311, ccv:85537, co:99992, un:24319,  apac:111926,emea:10977, avg:true},
+];
+const sc={'S1':'#6366f1','S2':'#a78bfa','S3':'#f5a623'};
+const tbl=document.getElementById('fullTbl');
+fullData.forEach(r=>{
+  const tr=document.createElement('tr');
+  if(r.avg) tr.className='avg-row';
+  tr.innerHTML=`
+    <td><span class="series-dot" style="background:${sc[r.series]}"></span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:${sc[r.series]}">${r.series}</span></td>
+    <td style="color:${r.avg?'var(--accent)':'var(--muted)'};font-weight:${r.avg?600:400}">${r.stage}</td>
+    <td class="num-sm">${r.n}</td>
+    <td class="num" style="color:${r.avg?'var(--accent)':'inherit'}">${r.peak.toLocaleString()}</td>
+    <td class="num">${r.ccv.toLocaleString()}</td>
+    <td class="num">${r.co.toLocaleString()}</td>
+    <td class="num-sm">${r.un.toLocaleString()}</td>
+    <td class="num-sm" style="color:#4ade80">${r.apac.toLocaleString()}</td>
+    <td class="num-sm" style="color:#f472b6">${r.emea.toLocaleString()}</td>
+  `;
+  tbl.appendChild(tr);
+});
+
+// 채널 리스트 데이터
+const chData = {"S1": {"co": [{"name": "Lâm Đình Xưa", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 30123}, {"name": "Pokomolodoy", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 5210}, {"name": "MiTH", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 1121}, {"name": "makataO", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 685}, {"name": "droogtv", "lang": "Ukrainian", "region": "EMEA/AM", "platform": "Twitch", "peak": 684}, {"name": "iBakhmet", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 461}, {"name": "glooms", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 446}, {"name": "Heawin", "lang": "German", "region": "EMEA/AM", "platform": "Twitch", "peak": 425}, {"name": "왓구홍길동", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 344}, {"name": "j4nku2off", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 320}, {"name": "badboyy2k", "lang": "English", "region": "EMEA/AM", "platform": "Twitch", "peak": 302}, {"name": "ThugFaasT", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 291}, {"name": "왓구홍길동", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 245}, {"name": "lauraa", "lang": "English", "region": "EMEA/AM", "platform": "Twitch", "peak": 180}, {"name": "Corky", "lang": "English", "region": "EMEA/AM", "platform": "Twitch", "peak": 155}, {"name": "plyplypp", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 136}, {"name": "해묵", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 124}, {"name": "plyplypp", "lang": "Thai", "region": "APAC", "platform": "Tiktok", "peak": 121}, {"name": "해묵", "lang": "Korean", "region": "KR", "platform": "YouTube Live", "peak": 74}, {"name": "323", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 43}, {"name": "수디수디이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 35}, {"name": "천네아", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 19}, {"name": "도지유", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 19}, {"name": "BJ_하이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 17}, {"name": "행복플랜♥", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 16}, {"name": "뚜랑", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 15}, {"name": "숲팔이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 14}, {"name": "김선남", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 11}, {"name": "badboyy2k", "lang": "Arabic", "region": "EMEA/AM", "platform": "kick.com", "peak": 9}, {"name": "PINKPINK", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 8}, {"name": "나제로임", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 5}, {"name": "나 로", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 5}, {"name": "기사형", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 3}], "un": [{"name": "ccinextt", "lang": "Turkish", "region": "EMEA/AM", "platform": "kick.com", "peak": 38708}, {"name": "TuI TEN BO", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 19938}, {"name": "Himass", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 9169}, {"name": "barisg", "lang": "Turkish", "region": "EMEA/AM", "platform": "kick.com", "peak": 8384}, {"name": "Nhiim", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 1815}, {"name": "TanVuu", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 1505}, {"name": "kerimyaman", "lang": "Turkish", "region": "EMEA/AM", "platform": "kick.com", "peak": 834}, {"name": "Taikonn", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 774}, {"name": "zuluxxman", "lang": "German", "region": "EMEA/AM", "platform": "Twitch", "peak": 588}, {"name": "gudcjf604", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 561}, {"name": "Delwyn", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 425}, {"name": "Chip Gaming", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 358}, {"name": "ThugFaasT", "lang": "Portuguese", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 339}, {"name": "DiTi", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 298}, {"name": "j0niq", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 273}, {"name": "adouz1e", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 263}, {"name": "smirzera", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 245}, {"name": "noki_pubg", "lang": "French", "region": "EMEA/AM", "platform": "Twitch", "peak": 236}, {"name": "StannnL", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 162}, {"name": "bye_bye_nastya", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 154}, {"name": "omgezjonesy", "lang": "Hungarian", "region": "EMEA/AM", "platform": "Twitch", "peak": 152}, {"name": "coachlum", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 149}, {"name": "xmpl", "lang": "Russian", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 121}, {"name": "p_de_paulo", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 121}, {"name": "uhesleisousa", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 120}, {"name": "did_mykhailo_69", "lang": "Ukrainian", "region": "EMEA/AM", "platform": "Twitch", "peak": 114}, {"name": "sonycxtv", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 104}, {"name": "Clories", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 102}, {"name": "Euphelia", "lang": "English", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 101}, {"name": "Sololzy", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 101}]}, "S2": {"co": [{"name": "TuI TEN BO", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 62300}, {"name": "Lâm Đình Xưa", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 30208}, {"name": "Pokomolodoy", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 5960}, {"name": "MinORu", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 1359}, {"name": "iBakhmet", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 985}, {"name": "Chip Gaming", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 899}, {"name": "droogtv", "lang": "Ukrainian", "region": "EMEA/AM", "platform": "Twitch", "peak": 850}, {"name": "makataO", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 729}, {"name": "plyplypp", "lang": "Thai", "region": "APAC", "platform": "Tiktok", "peak": 592}, {"name": "MiTH", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 585}, {"name": "Heawin", "lang": "German", "region": "EMEA/AM", "platform": "Twitch", "peak": 515}, {"name": "ThugFaasT", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 346}, {"name": "glooms", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 306}, {"name": "왓구홍길동", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 245}, {"name": "j4nku2off", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 195}, {"name": "badboyy2k", "lang": "Arabic", "region": "EMEA/AM", "platform": "Twitch", "peak": 191}, {"name": "왓구홍길동", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 152}, {"name": "나 로", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 96}, {"name": "plyplypp", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 74}, {"name": "해묵", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 39}, {"name": "해묵", "lang": "Korean", "region": "KR", "platform": "YouTube Live", "peak": 35}, {"name": "수디수디이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 32}, {"name": "도지유", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 24}, {"name": "천네아", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 22}, {"name": "뚜랑", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 14}, {"name": "badboyy2k", "lang": "Arabic", "region": "EMEA/AM", "platform": "kick.com", "peak": 14}, {"name": "행복플랜♥", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 14}, {"name": "BJ_하이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 12}, {"name": "김선남", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 10}, {"name": "숲팔이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 7}, {"name": "PINKPINK", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 7}, {"name": "기사형", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 4}, {"name": "나제로임", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 4}], "un": [{"name": "Himass", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 14860}, {"name": "pubg01", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 1752}, {"name": "Nhiim", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 1399}, {"name": "kerimyaman", "lang": "Turkish", "region": "EMEA/AM", "platform": "kick.com", "peak": 722}, {"name": "TanVuu", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 679}, {"name": "POKAMOLODOY", "lang": "Russian", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 549}, {"name": "zuluxxman", "lang": "German", "region": "EMEA/AM", "platform": "Twitch", "peak": 458}, {"name": "tleod1818", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 451}, {"name": "DiTi", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 414}, {"name": "Delwyn", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 411}, {"name": "ThugFaasT", "lang": "Portuguese", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 375}, {"name": "adouz1e", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 356}, {"name": "StannnL", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 304}, {"name": "Zest", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 273}, {"name": "noki_pubg", "lang": "French", "region": "EMEA/AM", "platform": "Twitch", "peak": 246}, {"name": "xmpl", "lang": "Russian", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 239}, {"name": "smirzera", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 221}, {"name": "j0niq", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 206}, {"name": "san40wolf_", "lang": "Ukrainian", "region": "EMEA/AM", "platform": "Twitch", "peak": 184}, {"name": "ccinextt", "lang": "Turkish", "region": "EMEA/AM", "platform": "kick.com", "peak": 171}, {"name": "did_mykhailo_69", "lang": "Ukrainian", "region": "EMEA/AM", "platform": "Twitch", "peak": 143}, {"name": "coachlum", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 140}, {"name": "ibbaa", "lang": "English", "region": "EMEA/AM", "platform": "Twitch", "peak": 136}, {"name": "bye_bye_nastya", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 135}, {"name": "omgezjonesy", "lang": "Hungarian", "region": "EMEA/AM", "platform": "Twitch", "peak": 129}, {"name": "Euphelia", "lang": "English", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 122}, {"name": "xeeoul", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 119}, {"name": "wh1sper", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 113}, {"name": "SMIRZERA", "lang": "Portuguese", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 99}, {"name": "virtuspro", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 86}]}, "S3": {"co": [{"name": "TuI TEN BO", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 68928}, {"name": "2272219", "lang": "Vietnamese", "region": "APAC", "platform": "Nimo TV", "peak": 48918}, {"name": "8666855", "lang": "Vietnamese", "region": "APAC", "platform": "Nimo TV", "peak": 17935}, {"name": "798181775", "lang": "Vietnamese", "region": "APAC", "platform": "Nimo TV", "peak": 14676}, {"name": "Potm", "lang": "Vietnamese", "region": "APAC", "platform": "Nimo TV", "peak": 13769}, {"name": "56738524", "lang": "Vietnamese", "region": "APAC", "platform": "Nimo TV", "peak": 11227}, {"name": "Pokomolodoy", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 5905}, {"name": "Chip Gaming", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 2698}, {"name": "CigaretteS TV", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 1708}, {"name": "makataO", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 923}, {"name": "droogtv", "lang": "Ukrainian", "region": "EMEA/AM", "platform": "Twitch", "peak": 796}, {"name": "MinORu", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 639}, {"name": "iBakhmet", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 553}, {"name": "Heawin", "lang": "German", "region": "EMEA/AM", "platform": "Twitch", "peak": 493}, {"name": "MiTH", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 430}, {"name": "ThugFaasT", "lang": "Portuguese", "region": "EMEA/AM", "platform": "Twitch", "peak": 277}, {"name": "왓구홍길동", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 252}, {"name": "glooms", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 250}, {"name": "해묵", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 171}, {"name": "badboyy2k", "lang": "Arabic", "region": "EMEA/AM", "platform": "Twitch", "peak": 168}, {"name": "왓구홍길동", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 166}, {"name": "j4nku2off", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 157}, {"name": "Corky", "lang": "English", "region": "EMEA/AM", "platform": "Twitch", "peak": 116}, {"name": "323", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 86}, {"name": "도지유", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 85}, {"name": "당근카렌", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 79}, {"name": "나제로임", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 64}, {"name": "뚜랑", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 55}, {"name": "PINKPINK", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 54}, {"name": "해묵", "lang": "Korean", "region": "KR", "platform": "YouTube Live", "peak": 48}, {"name": "수디수디이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 43}, {"name": "나 로", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 38}, {"name": "매운도리", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 31}, {"name": "행복플랜♥", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 24}, {"name": "BJ_하이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 17}, {"name": "pvanpbas", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 12}, {"name": "숲팔이", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 10}], "un": [{"name": "Himass", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 13359}, {"name": "devzxje", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 5232}, {"name": "Nhiim", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 4663}, {"name": "TanVuu", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 3646}, {"name": "kerimyaman", "lang": "Turkish", "region": "EMEA/AM", "platform": "kick.com", "peak": 1083}, {"name": "Lynx", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 984}, {"name": "Ezqelusia", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 905}, {"name": "toy38", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 779}, {"name": "SBTC KIT", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 763}, {"name": "TheAnh96", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 739}, {"name": "noctisak47", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 737}, {"name": "JJaz", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 660}, {"name": "POKAMOLODOY", "lang": "Russian", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 543}, {"name": "svitt_tv", "lang": "Thai", "region": "APAC", "platform": "Tiktok", "peak": 530}, {"name": "0eba448275bccb294ceb88ddeb90f800", "lang": "Korean", "region": "KR", "platform": "CHZZK", "peak": 526}, {"name": "huahed", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 485}, {"name": "edwin_live", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 460}, {"name": "goldenjet_", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 398}, {"name": "zuluxxman", "lang": "German", "region": "EMEA/AM", "platform": "Twitch", "peak": 393}, {"name": "sonjokey", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 371}, {"name": "tleod1818", "lang": "Korean", "region": "KR", "platform": "SOOP Korea", "peak": 366}, {"name": "DiTi", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 349}, {"name": "Louda", "lang": "Thai", "region": "APAC", "platform": "YouTube Live", "peak": 348}, {"name": "ThugFaasT", "lang": "Portuguese", "region": "EMEA/AM", "platform": "YouTube Live", "peak": 305}, {"name": "Delwyn", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 294}, {"name": "jjaz420", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 290}, {"name": "j0niq", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 287}, {"name": "StannnL", "lang": "Vietnamese", "region": "APAC", "platform": "YouTube Live", "peak": 249}, {"name": "boyminoru", "lang": "Thai", "region": "APAC", "platform": "Twitch", "peak": 235}, {"name": "virtuspro", "lang": "Russian", "region": "EMEA/AM", "platform": "Twitch", "peak": 230}]}};
+
+const regBadgeMap = {
+  'APAC':'<span style="background:rgba(74,222,128,.12);color:#4ade80;font-size:10px;padding:1px 6px;border-radius:2px;font-weight:600">APAC</span>',
+  'EMEA/AM':'<span style="background:rgba(244,114,182,.12);color:#f472b6;font-size:10px;padding:1px 6px;border-radius:2px;font-weight:600">EMEA/AM</span>',
+  'KR':'<span style="background:rgba(148,163,184,.12);color:#94a3b8;font-size:10px;padding:1px 6px;border-radius:2px;font-weight:600">KR</span>',
+};
+
+let curSeries='S1', curType='co';
+function showTab(series, type) {
+  curSeries=series; curType=type;
+  // 탭 스타일
+  ['S1','S2','S3'].forEach(s=>['co','un'].forEach(t=>{
+    const el=document.getElementById('tab-'+s+'-'+t);
+    if(el){ el.classList.toggle('active-tab', s===series && t===type); }
+  }));
+  renderTable();
+}
+
+function renderTable() {
+  const list = chData[curSeries][curType];
+  const body = document.getElementById('chListBody');
+  body.innerHTML='';
+  list.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    tr.style.background=i%2===0?'':'rgba(255,255,255,.015)';
+    tr.innerHTML=`
+      <td style="text-align:left;color:var(--muted);font-size:12px">${i+1}</td>
+      <td style="text-align:left;font-weight:500;color:var(--text)">${r.name}</td>
+      <td style="text-align:left;color:var(--muted);font-size:12px">${r.lang}</td>
+      <td style="text-align:left">${regBadgeMap[r.region]||r.region}</td>
+      <td style="text-align:left;color:var(--muted);font-size:12px">${r.platform}</td>
+      <td class="num" style="color:var(--accent)">${r.peak.toLocaleString()}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+renderTable();
+
+</script>
+</body>
+</html>
